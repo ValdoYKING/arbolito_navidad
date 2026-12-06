@@ -1,0 +1,859 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Árbol de Navidad ASCII 3D</title>
+    <!-- Tailwind CSS para controles flotantes responsivos y modernos -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Tone.js para audio navideño sintetizado sin dependencias externas -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+    <!-- Fuente monoespaciada limpia para arte ASCII perfecto -->
+    <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+    <style>
+        /* Estilos base y bloqueo de scroll para experiencia inmersiva */
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            background-color: #000000;
+            overflow: hidden;
+            font-family: 'Inter', sans-serif;
+            color: #e2e8f0;
+        }
+
+        /* Canvas principal a pantalla completa */
+        #asciiCanvas {
+            display: block;
+            width: 100vw;
+            height: 100vh;
+            background-color: #000000;
+            cursor: grab;
+        }
+
+        #asciiCanvas:active {
+            cursor: grabbing;
+        }
+
+        /* Efecto de brillo sutil CRT/Neón en controles */
+        .glass-panel {
+            background: rgba(15, 23, 42, 0.72);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.85);
+        }
+
+        /* Estilizado personalizado de sliders */
+        input[type="range"] {
+            -webkit-appearance: none;
+            appearance: none;
+            background: rgba(255, 255, 255, 0.15);
+            height: 6px;
+            border-radius: 999px;
+            outline: none;
+        }
+
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 16px;
+            height: 16px;
+            border-radius: 50%;
+            background: #22c55e;
+            cursor: pointer;
+            box-shadow: 0 0 10px rgba(34, 197, 94, 0.8);
+            transition: transform 0.15s ease;
+        }
+
+        input[type="range"]::-webkit-slider-thumb:hover {
+            transform: scale(1.2);
+        }
+    </style>
+</head>
+<body class="relative bg-black text-slate-100">
+
+    <!-- Lienzo principal donde se renderiza la matriz ASCII -->
+    <canvas id="asciiCanvas"></canvas>
+
+    <!-- Título superior minimalista -->
+    <!-- <div class="fixed top-4 left-4 sm:top-6 sm:left-6 pointer-events-none z-10">
+        <h1 class="text-lg sm:text-2xl font-bold tracking-wider text-emerald-400 drop-shadow-[0_0_10px_rgba(52,211,153,0.6)] font-mono">
+            ★ FELIZ NAVIDAD ASCII ★
+        </h1>
+        <p class="text-xs sm:text-sm text-slate-400 mt-0.5">
+            Arrastra para girar • Toca o haz clic para destellos
+        </p>
+    </div> -->
+
+    <!-- Botón para ocultar/mostrar controles -->
+    <button id="toggleControlsBtn"
+            aria-label="Alternar controles"
+            class="fixed top-4 right-4 sm:top-6 sm:right-6 z-20 glass-panel p-3 rounded-xl text-slate-200 hover:text-emerald-400 hover:border-emerald-500/40 transition-all active:scale-95">
+        <svg id="iconSettings" xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4" />
+        </svg>
+    </button>
+
+    <!-- Panel de controles flotante en la parte inferior -->
+    <div id="controlsPanel" class="fixed bottom-4 left-1/2 -translate-x-1/2 w-[95%] max-w-3xl z-20 glass-panel rounded-2xl p-4 sm:p-5 transition-all duration-300">
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 items-center">
+            
+            <!-- Control de Velocidad de Giro -->
+            <div class="flex flex-col gap-1.5">
+                <div class="flex justify-between text-xs text-slate-300">
+                    <span>Velocidad Giro</span>
+                    <span id="speedVal" class="font-mono text-emerald-400">1.0x</span>
+                </div>
+                <input type="range" id="speedSlider" min="-3" max="3" step="0.1" value="1" class="w-full">
+            </div>
+
+            <!-- Control de Frondosidad del Árbol -->
+            <div class="flex flex-col gap-1.5">
+                <div class="flex justify-between text-xs text-slate-300">
+                    <span>Frondosidad</span>
+                    <span id="lushVal" class="font-mono text-emerald-300">100%</span>
+                </div>
+                <input type="range" id="lushSlider" min="50" max="150" step="10" value="100" class="w-full">
+            </div>
+
+            <!-- Control de Cantidad de Nieve -->
+            <div class="flex flex-col gap-1.5">
+                <div class="flex justify-between text-xs text-slate-300">
+                    <span>Copos Nieve</span>
+                    <span id="snowVal" class="font-mono text-sky-400">140</span>
+                </div>
+                <input type="range" id="snowSlider" min="0" max="400" step="10" value="140" class="w-full">
+            </div>
+
+            <!-- Selector de Estilo de Color -->
+            <div class="flex flex-col gap-1.5">
+                <span class="text-xs text-slate-300">Paleta ASCII</span>
+                <select id="themeSelect" class="bg-slate-900/90 border border-slate-700 text-xs rounded-lg px-2.5 py-2 text-slate-200 focus:outline-none focus:border-emerald-500">
+                    <option value="classic">Clásico Festivo (Color)</option>
+                    <option value="matrix">Hacker Verde Fósforo</option>
+                    <option value="ice">Cristal Invernal (Azul)</option>
+                    <option value="gold">Dorado Elegante</option>
+                </select>
+            </div>
+
+            <!-- Botones de Acción (Música y Destello) -->
+            <div class="flex items-center justify-between sm:justify-end gap-2 pt-1 sm:pt-0">
+                <button id="musicBtn" class="flex-1 sm:flex-initial flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl bg-emerald-600/20 border border-emerald-500/40 text-emerald-300 hover:bg-emerald-600/30 text-xs font-semibold transition-all active:scale-95">
+                    <span id="musicIcon">♪</span>
+                    <span id="musicText">Música</span>
+                </button>
+                <button id="sparkleBtn" class="flex-1 sm:flex-initial flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl bg-amber-500/20 border border-amber-500/40 text-amber-300 hover:bg-amber-500/30 text-xs font-semibold transition-all active:scale-95">
+                    <span>✦</span>
+                    <span>Magia</span>
+                </button>
+            </div>
+
+        </div>
+    </div>
+
+    <script>
+        /**
+         * Motor de Renderizado ASCII 3D en Tiempo Real
+         * Renderiza un árbol de Navidad frondoso con Z-buffer, sombreado volumétrico y nieve en perspectiva.
+         */
+        const canvas = document.getElementById('asciiCanvas');
+        const ctx = canvas.getContext('2d', { alpha: false });
+
+        // Estado global de la simulación
+        const state = {
+            width: 0,
+            height: 0,
+            cols: 0,
+            rows: 0,
+            cellW: 9,
+            cellH: 15,
+            angleY: 0,
+            rotationSpeed: 1.0,
+            lushness: 1.0,
+            snowCount: 140,
+            theme: 'classic',
+            isDragging: false,
+            lastPointerX: 0,
+            velocityX: 0,
+            time: 0,
+            magicBoost: 0,
+            musicPlaying: false
+        };
+
+        // Colecciones de geometría 3D
+        let treePoints = [];
+        let snowflakes = [];
+        let sparkles = [];
+
+        // Rampa extendida de caracteres ASCII para simular volumen, agujas de pino y profundidad 3D
+        const FOLIAGE_SHADE_RAMPS = [
+            ['.', '`', ',', '·'],                 // Sombra profunda interior
+            [':', ';', '-', '~'],                 // Penumbra de ramas internas
+            ['/', '\\', '^', 'v', '<', '>'],      // Agujas y textura angular de pino
+            ['+', '*', 'x', 'Y', 'T'],            // Luz media en ramas
+            ['#', '&', '%', 'W', 'M', '8', '@']   // Puntas iluminadas en primer plano
+        ];
+        const SNOW_CHARS = ['.', '*', '❄', '❅', '❆', '·', '+'];
+
+        /**
+         * Ajusta el tamaño del canvas y recalcula la matriz de celdas ASCII
+         */
+        function resizeCanvas() {
+            const dpr = Math.min(window.devicePixelRatio || 1, 2);
+            state.width = window.innerWidth;
+            state.height = window.innerHeight;
+
+            canvas.width = state.width * dpr;
+            canvas.height = state.height * dpr;
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+            // Escala de fuente adaptativa según tamaño de pantalla
+            const isMobile = state.width < 640;
+            state.cellW = isMobile ? 7.5 : 9.2;
+            state.cellH = isMobile ? 12.5 : 15.0;
+
+            state.cols = Math.ceil(state.width / state.cellW);
+            state.rows = Math.ceil(state.height / state.cellH);
+        }
+
+        /**
+         * Genera una geometría 3D altamente detallada y frondosa:
+         * - Núcleo interno oscuro para dar profundidad entre ramas
+         * - Múltiples niveles de faldas de pino con lóbulos radiales individuales
+         * - Agujas salientes en 3D para romper la silueta geométrica
+         */
+        function buildTreeGeometry() {
+            treePoints = [];
+            const densityMultiplier = state.lushness;
+
+            // 1. Tronco texturizado con corteza en 3D
+            const trunkHeight = 3.4;
+            const trunkRadius = 1.25;
+            const trunkBaseY = 9.8;
+            for (let y = 0; y < trunkHeight; y += 0.2) {
+                const currentY = trunkBaseY - y;
+                const flare = 1 + Math.pow(1 - y / trunkHeight, 2) * 0.25;
+                const circumferenceSteps = 28;
+                for (let i = 0; i < circumferenceSteps; i++) {
+                    const theta = (i / circumferenceSteps) * Math.PI * 2;
+                    const barkNoise = 0.92 + 0.12 * Math.sin(theta * 7 + y * 3);
+                    const r = trunkRadius * flare * barkNoise;
+                    treePoints.push({
+                        x: Math.cos(theta) * r,
+                        y: currentY,
+                        z: Math.sin(theta) * r,
+                        nx: Math.cos(theta),
+                        ny: 0.1,
+                        nz: Math.sin(theta),
+                        depthFactor: 0.6,
+                        type: 'trunk'
+                    });
+                }
+            }
+
+            // 2. Follaje frondoso en faldas escalonadas y ramas individuales
+            const treeTopY = -8.6;
+            const treeBottomY = 6.8;
+            const totalTreeHeight = treeBottomY - treeTopY;
+            const numTiers = 9;
+
+            for (let tier = 0; tier < numTiers; tier++) {
+                const tierStart = tier / numTiers;
+                const tierEnd = Math.min(1.0, (tier + 1.38) / numTiers);
+                const subLayers = Math.max(8, Math.floor(12 * densityMultiplier));
+
+                for (let s = 0; s <= subLayers; s++) {
+                    const localT = s / subLayers;
+                    const globalT = tierStart + localT * (tierEnd - tierStart);
+                    const yBase = treeTopY + globalT * totalTreeHeight;
+
+                    // Radio cónico base con ensanchamiento pronunciado al final de cada falda
+                    const coneR = Math.pow(globalT, 0.92) * 6.9 + 0.25;
+                    const skirtFlare = Math.pow(localT, 1.45) * (0.95 + globalT * 0.85);
+                    const tierOuterR = coneR + skirtFlare;
+
+                    // Número de ramas principales en este nivel
+                    const branchCount = Math.floor(6 + globalT * 9);
+                    const branchPhaseOffset = tier * 1.15;
+
+                    // Rellenar tanto el interior (volumen/sombra) como las puntas de las ramas
+                    const radialSteps = Math.max(3, Math.floor(5 * densityMultiplier));
+                    for (let rIdx = 0; rIdx < radialSteps; rIdx++) {
+                        const radialRatio = 0.25 + 0.75 * (rIdx / (radialSteps - 1));
+                        const angularSteps = Math.max(18, Math.floor(tierOuterR * 22 * densityMultiplier));
+
+                        for (let a = 0; a < angularSteps; a++) {
+                            const theta = (a / angularSteps) * Math.PI * 2 + (s * 0.13);
+
+                            // Lóbulos de ramas individuales (crea entrantes y salientes marcados)
+                            const branchWave = Math.cos(theta * branchCount + branchPhaseOffset);
+                            const subTwigWave = Math.sin(theta * branchCount * 3 - localT * 4);
+                            const lobeFactor = 0.72 + 0.28 * branchWave + 0.11 * subTwigWave;
+
+                            const r = tierOuterR * radialRatio * lobeFactor;
+                            const droopY = Math.pow(radialRatio, 1.8) * localT * (0.45 + globalT * 0.45);
+                            const y = yBase + droopY;
+
+                            const x = Math.cos(theta) * r;
+                            const z = Math.sin(theta) * r;
+
+                            // Normal 3D compleja
+                            const nx = Math.cos(theta) * 0.82 + Math.cos(theta * branchCount) * 0.25;
+                            const ny = -0.45 + droopY * 0.55;
+                            const nz = Math.sin(theta) * 0.82 + Math.sin(theta * branchCount) * 0.25;
+
+                            // Factor de profundidad radial (0.15 en el tronco interior, 1.0 en puntas exteriores)
+                            const depthFactor = Math.min(1.0, radialRatio * (0.65 + 0.35 * branchWave));
+
+                            // Agujas de pino sueltas en las puntas exteriores
+                            if (radialRatio > 0.88 && (a + s + tier) % 2 === 0) {
+                                const needleScale = 1.06 + ((a * 17 + s * 31) % 10) * 0.012;
+                                treePoints.push({
+                                    x: x * needleScale,
+                                    y: y + ((a % 3) - 1) * 0.09,
+                                    z: z * needleScale,
+                                    nx, ny, nz,
+                                    depthFactor: 1.0,
+                                    needleDir: (a + tier) % 4,
+                                    type: 'needle'
+                                });
+                            }
+
+                            // Esferas decorativas colgando en las puntas de las ramas exteriores
+                            const isOrnament = (radialRatio > 0.92 && localT > 0.55 && localT < 0.9) &&
+                                               ((tier * 13 + a * 7 + s * 5) % 37 === 0);
+
+                            if (isOrnament) {
+                                const ornamentColors = ['#ff2a2a', '#ffd700', '#38bdf8', '#f472b6', '#ffffff', '#a855f7'];
+                                const colorIdx = (tier + a + s) % ornamentColors.length;
+                                treePoints.push({
+                                    x: x * 1.07,
+                                    y: y + 0.14,
+                                    z: z * 1.07,
+                                    nx: Math.cos(theta),
+                                    ny: 0.1,
+                                    nz: Math.sin(theta),
+                                    depthFactor: 1.0,
+                                    type: 'ornament',
+                                    color: ornamentColors[colorIdx],
+                                    phase: (tier + a) * 0.85
+                                });
+                            } else {
+                                treePoints.push({
+                                    x, y, z,
+                                    nx, ny, nz,
+                                    depthFactor,
+                                    needleDir: (a + s) % 4,
+                                    type: 'foliage'
+                                });
+                            }
+                        }
+                    }
+                }
+            }
+
+            // 3. Guirnalda luminosa ondulante que abraza las ramas exteriores
+            const spiralTurns = 6.0;
+            const spiralPoints = 240;
+            for (let i = 0; i < spiralPoints; i++) {
+                const t = i / spiralPoints;
+                const y = treeTopY + 0.7 + t * (totalTreeHeight - 0.9) + Math.sin(t * spiralTurns * 12) * 0.15;
+                const theta = t * spiralTurns * Math.PI * 2;
+                const r = (Math.pow(t, 0.92) * 6.9) + 0.95;
+
+                treePoints.push({
+                    x: Math.cos(theta) * r,
+                    y: y,
+                    z: Math.sin(theta) * r,
+                    nx: Math.cos(theta),
+                    ny: -0.2,
+                    nz: Math.sin(theta),
+                    depthFactor: 1.0,
+                    type: 'garland',
+                    phase: i * 0.22
+                });
+            }
+
+            // 4. Estrella 3D facetada en la cima del árbol
+            const starCenterY = treeTopY - 1.05;
+            const starPoints = 5;
+            const outerR = 1.55;
+            const innerR = 0.62;
+
+            for (let zLayer = -0.35; zLayer <= 0.35; zLayer += 0.11) {
+                const zScale = 1 - Math.abs(zLayer) * 1.25;
+                for (let p = 0; p < starPoints * 2; p++) {
+                    const angle1 = (p * Math.PI) / starPoints - Math.PI / 2;
+                    const angle2 = ((p + 1) * Math.PI) / starPoints - Math.PI / 2;
+                    const r1 = (p % 2 === 0 ? outerR : innerR) * zScale;
+                    const r2 = ((p + 1) % 2 === 0 ? outerR : innerR) * zScale;
+
+                    for (let interp = 0; interp <= 1; interp += 0.14) {
+                        const sx = (Math.cos(angle1) * r1) * (1 - interp) + (Math.cos(angle2) * r2) * interp;
+                        const sy = starCenterY + (Math.sin(angle1) * r1) * (1 - interp) + (Math.sin(angle2) * r2) * interp;
+                        treePoints.push({
+                            x: sx,
+                            y: sy,
+                            z: zLayer,
+                            nx: sx * 0.4,
+                            ny: (sy - starCenterY) * 0.4,
+                            nz: zLayer >= 0 ? 0.9 : -0.9,
+                            depthFactor: 1.0,
+                            type: 'star'
+                        });
+                    }
+                }
+            }
+        }
+
+        /**
+         * Inicializa o actualiza la lista de copos de nieve 3D
+         */
+        function syncSnowflakes() {
+            while (snowflakes.length < state.snowCount) {
+                snowflakes.push(createSnowflake(true));
+            }
+            if (snowflakes.length > state.snowCount) {
+                snowflakes.length = state.snowCount;
+            }
+        }
+
+        function createSnowflake(randomY = false) {
+            const z = 0.2 + Math.random() * 1.4; // Profundidad de paralaje
+            return {
+                x: Math.random() * state.width,
+                y: randomY ? Math.random() * state.height : -20,
+                z: z,
+                speedY: (28 + Math.random() * 45) * z,
+                swayAmp: 12 + Math.random() * 25,
+                swayFreq: 0.8 + Math.random() * 1.6,
+                phase: Math.random() * Math.PI * 2,
+                char: SNOW_CHARS[Math.floor(Math.random() * SNOW_CHARS.length)]
+            };
+        }
+
+        /**
+         * Genera una ráfaga de destellos ASCII mágicos
+         */
+        function spawnMagicBurst(originX = state.width / 2, originY = state.height / 2) {
+            state.magicBoost = 1.0;
+            const burstChars = ['✦', '✧', '★', '❄', '*', '+'];
+            for (let i = 0; i < 45; i++) {
+                const angle = Math.random() * Math.PI * 2;
+                const speed = 60 + Math.random() * 220;
+                sparkles.push({
+                    x: originX,
+                    y: originY,
+                    vx: Math.cos(angle) * speed,
+                    vy: Math.sin(angle) * speed - 40,
+                    life: 1.0,
+                    decay: 0.6 + Math.random() * 0.8,
+                    char: burstChars[Math.floor(Math.random() * burstChars.length)],
+                    color: ['#fde047', '#34d399', '#38bdf8', '#f472b6', '#ffffff'][Math.floor(Math.random() * 5)]
+                });
+            }
+        }
+
+        /**
+         * Calcula el color RGB según el tema elegido, el tipo de elemento y la iluminación 3D
+         */
+        function resolveColor(type, shade, customColor, twinkle) {
+            if (state.theme === 'matrix') {
+                const g = Math.floor(70 + shade * 185);
+                if (type === 'star' || type === 'ornament') return `rgb(180, 255, 200)`;
+                return `rgb(10, ${g}, 40)`;
+            }
+
+            if (state.theme === 'ice') {
+                if (type === 'star') return '#ffffff';
+                if (type === 'ornament') return twinkle > 0.5 ? '#e0f2fe' : '#38bdf8';
+                const r = Math.floor(30 + shade * 140);
+                const g = Math.floor(110 + shade * 145);
+                const b = Math.floor(180 + shade * 75);
+                return `rgb(${r}, ${g}, ${b})`;
+            }
+
+            if (state.theme === 'gold') {
+                if (type === 'star') return '#ffffff';
+                const r = Math.floor(110 + shade * 145);
+                const g = Math.floor(85 + shade * 130);
+                const b = Math.floor(15 + shade * 65);
+                return `rgb(${r}, ${g}, ${b})`;
+            }
+
+            // Tema Clásico Festivo
+            if (type === 'trunk') {
+                const r = Math.floor(65 + shade * 75);
+                const g = Math.floor(40 + shade * 45);
+                const b = Math.floor(20 + shade * 25);
+                return `rgb(${r}, ${g}, ${b})`;
+            }
+
+            if (type === 'star') {
+                return twinkle > 0.35 ? '#fef08a' : '#eab308';
+            }
+
+            if (type === 'ornament') {
+                return customColor || '#ef4444';
+            }
+
+            if (type === 'garland') {
+                return twinkle > 0.5 ? '#fde047' : '#fb923c';
+            }
+
+            // Follaje verde navideño con alto contraste de profundidad y brillo en puntas
+            const r = Math.floor(4 + Math.pow(shade, 1.8) * 55);
+            const g = Math.floor(38 + shade * 217);
+            const b = Math.floor(14 + Math.pow(shade, 1.4) * 85);
+            return `rgb(${r}, ${g}, ${b})`;
+        }
+
+        /**
+         * Selecciona el carácter ASCII adecuado combinando iluminación direccional,
+         * profundidad radial del árbol y dirección de las agujas de pino.
+         */
+        function getFoliageAsciiChar(shade, needleDir, isTipNeedle) {
+            if (isTipNeedle) {
+                const tipChars = ['/', '\\', '^', '*', 'Y', 'v'];
+                return tipChars[(needleDir + Math.floor(shade * 5)) % tipChars.length];
+            }
+            const rampIndex = Math.min(
+                FOLIAGE_SHADE_RAMPS.length - 1,
+                Math.floor(shade * FOLIAGE_SHADE_RAMPS.length)
+            );
+            const bucket = FOLIAGE_SHADE_RAMPS[rampIndex];
+            return bucket[needleDir % bucket.length];
+        }
+
+        /**
+         * Bucle principal de animación y renderizado en cuadrícula ASCII
+         */
+        let lastFrameTime = performance.now();
+
+        function animate(now) {
+            requestAnimationFrame(animate);
+
+            const dt = Math.min((now - lastFrameTime) / 1000, 0.05);
+            lastFrameTime = now;
+            state.time += dt;
+
+            // Decaimiento suave del impulso mágico e inercia de arrastre
+            state.magicBoost = Math.max(0, state.magicBoost - dt * 1.4);
+            if (!state.isDragging) {
+                state.angleY += (state.rotationSpeed * 0.85 + state.velocityX) * dt;
+                state.velocityX *= Math.pow(0.08, dt);
+            }
+
+            // Limpiar fondo negro puro
+            ctx.fillStyle = '#000000';
+            ctx.fillRect(0, 0, state.width, state.height);
+
+            const totalCells = state.cols * state.rows;
+            const zBuffer = new Float32Array(totalCells);
+            zBuffer.fill(-Infinity);
+            const charBuffer = new Array(totalCells).fill(null);
+            const colorBuffer = new Array(totalCells).fill(null);
+
+            // 1. Actualizar y proyectar copos de nieve en el buffer ASCII (fondo y primer plano)
+            for (let i = 0; i < snowflakes.length; i++) {
+                const flake = snowflakes[i];
+                flake.y += flake.speedY * dt;
+                const swayX = Math.sin(state.time * flake.swayFreq + flake.phase) * flake.swayAmp;
+
+                if (flake.y > state.height + 15) {
+                    Object.assign(flake, createSnowflake(false));
+                }
+
+                const screenX = (flake.x + swayX + state.width) % state.width;
+                const col = Math.floor(screenX / state.cellW);
+                const row = Math.floor(flake.y / state.cellH);
+
+                if (col >= 0 && col < state.cols && row >= 0 && row < state.rows) {
+                    const idx = row * state.cols + col;
+                    // Copos cercanos (z > 1.05) pasan por delante del árbol; lejanos por detrás
+                    const flakeDepth = flake.z > 1.05 ? 14 : -14;
+                    if (flakeDepth > zBuffer[idx]) {
+                        zBuffer[idx] = flakeDepth;
+                        charBuffer[idx] = flake.char;
+                        const alpha = Math.min(1, 0.35 + flake.z * 0.45);
+                        colorBuffer[idx] = state.theme === 'matrix'
+                            ? `rgba(74, 222, 128, ${alpha})`
+                            : `rgba(226, 242, 255, ${alpha})`;
+                    }
+                }
+            }
+
+            // 2. Proyectar puntos 3D del árbol de Navidad con rotación en eje Y y perspectiva
+            const cosA = Math.cos(state.angleY);
+            const sinA = Math.sin(state.angleY);
+            const fov = 26;
+            const cameraZ = 24;
+
+            // Escala responsiva para que el árbol luzca imponente en cualquier pantalla
+            const minDim = Math.min(state.width, state.height);
+            const scaleFactor = (minDim / 22) / state.cellH;
+            const centerX = state.cols / 2;
+            const centerY = state.rows * 0.49;
+
+            // Vector de luz direccional
+            const lightX = -0.45;
+            const lightY = -0.55;
+            const lightZ = 0.7;
+
+            for (let i = 0; i < treePoints.length; i++) {
+                const pt = treePoints[i];
+
+                // Rotación alrededor del eje vertical Y
+                const rx = pt.x * cosA - pt.z * sinA;
+                const rz = pt.x * sinA + pt.z * cosA;
+                const ry = pt.y;
+
+                // Proyección en perspectiva
+                const depth = cameraZ + rz;
+                if (depth <= 1) continue;
+
+                const perspective = fov / depth;
+                const projX = rx * perspective * scaleFactor * (state.cellH / state.cellW) * 0.92;
+                const projY = ry * perspective * scaleFactor;
+
+                const col = Math.round(centerX + projX);
+                const row = Math.round(centerY + projY);
+
+                if (col >= 0 && col < state.cols && row >= 0 && row < state.rows) {
+                    const idx = row * state.cols + col;
+                    // Z-Buffer: dibujar solo si está más cerca de la cámara
+                    if (-rz > zBuffer[idx]) {
+                        zBuffer[idx] = -rz;
+
+                        // Rotar normal para iluminación 3D + oclusión ambiental radial
+                        const rnx = pt.nx * cosA - pt.nz * sinA;
+                        const rnz = pt.nx * sinA + pt.nz * cosA;
+                        const dot = rnx * lightX + pt.ny * lightY + rnz * lightZ;
+                        const directionalLight = Math.max(0.08, Math.min(1.0, (dot + 0.65) * 0.72));
+                        const shade = Math.max(0.06, Math.min(1.0, directionalLight * (pt.depthFactor || 1.0)));
+
+                        let ch = '#';
+                        const twinkle = 0.5 + 0.5 * Math.sin(state.time * 4.5 + (pt.phase || 0));
+
+                        if (pt.type === 'foliage' || pt.type === 'needle') {
+                            ch = getFoliageAsciiChar(shade, pt.needleDir || 0, pt.type === 'needle');
+                        } else if (pt.type === 'trunk') {
+                            ch = shade > 0.48 ? 'H' : (shade > 0.28 ? '|' : ':');
+                        } else if (pt.type === 'ornament') {
+                            ch = twinkle > 0.45 ? '@' : (twinkle > 0.2 ? 'O' : 'o');
+                        } else if (pt.type === 'garland') {
+                            ch = twinkle > 0.55 ? '✦' : (twinkle > 0.25 ? '*' : '~');
+                        } else if (pt.type === 'star') {
+                            ch = twinkle > 0.4 ? '★' : '✦';
+                        }
+
+                        charBuffer[idx] = ch;
+                        colorBuffer[idx] = resolveColor(pt.type, shade, pt.color, twinkle);
+                    }
+                }
+            }
+
+            // 3. Renderizar destellos mágicos interactivos
+            for (let i = sparkles.length - 1; i >= 0; i--) {
+                const sp = sparkles[i];
+                sp.x += sp.vx * dt;
+                sp.y += sp.vy * dt;
+                sp.vy += 120 * dt; // Gravedad suave
+                sp.life -= sp.decay * dt;
+
+                if (sp.life <= 0) {
+                    sparkles.splice(i, 1);
+                    continue;
+                }
+
+                const col = Math.floor(sp.x / state.cellW);
+                const row = Math.floor(sp.y / state.cellH);
+                if (col >= 0 && col < state.cols && row >= 0 && row < state.rows) {
+                    const idx = row * state.cols + col;
+                    charBuffer[idx] = sp.char;
+                    colorBuffer[idx] = sp.color;
+                }
+            }
+
+            // 4. Dibujar toda la matriz ASCII en el canvas
+            ctx.font = `700 ${Math.floor(state.cellH * 0.92)}px "Fira Code", monospace`;
+            ctx.textBaseline = 'top';
+
+            for (let r = 0; r < state.rows; r++) {
+                const yPos = r * state.cellH;
+                const rowOffset = r * state.cols;
+                for (let c = 0; c < state.cols; c++) {
+                    const idx = rowOffset + c;
+                    const ch = charBuffer[idx];
+                    if (ch) {
+                        ctx.fillStyle = colorBuffer[idx];
+                        ctx.fillText(ch, c * state.cellW, yPos);
+                    }
+                }
+            }
+
+            // Resplandor ambiental sutil bajo el árbol
+            const grad = ctx.createRadialGradient(
+                state.width / 2, state.height * 0.48, 10,
+                state.width / 2, state.height * 0.48, Math.min(state.width, state.height) * 0.45
+            );
+            const glowColor = state.theme === 'ice' ? 'rgba(56, 189, 248, 0.08)' :
+                              state.theme === 'gold' ? 'rgba(250, 204, 21, 0.08)' :
+                              'rgba(34, 197, 94, 0.08)';
+            grad.addColorStop(0, glowColor);
+            grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+            ctx.fillStyle = grad;
+            ctx.fillRect(0, 0, state.width, state.height);
+        }
+
+        /**
+         * Sintetizador navideño con Tone.js ("Noche de Paz" / Caja de Música)
+         */
+        let musicLoop = null;
+        let synth = null;
+
+        async function toggleChristmasMusic() {
+            const musicBtn = document.getElementById('musicBtn');
+            const musicText = document.getElementById('musicText');
+
+            if (state.musicPlaying) {
+                Tone.Transport.stop();
+                state.musicPlaying = false;
+                musicText.textContent = 'Música';
+                musicBtn.classList.remove('bg-emerald-500/40', 'border-emerald-400');
+                return;
+            }
+
+            try {
+                await Tone.start();
+                if (!synth) {
+                    synth = new Tone.PolySynth(Tone.Synth, {
+                        oscillator: { type: 'triangle' },
+                        envelope: { attack: 0.04, decay: 0.3, sustain: 0.2, release: 1.4 }
+                    }).toDestination();
+                    synth.volume.value = -10;
+
+                    // Melodía estilo caja de música ("Noche de Paz")
+                    const melody = [
+                        { note: 'G4', dur: '4n.' }, { note: 'A4', dur: '8n' }, { note: 'G4', dur: '4n' }, { note: 'E4', dur: '2n.' },
+                        { note: 'G4', dur: '4n.' }, { note: 'A4', dur: '8n' }, { note: 'G4', dur: '4n' }, { note: 'E4', dur: '2n.' },
+                        { note: 'D5', dur: '2n' }, { note: 'D5', dur: '4n' }, { note: 'B4', dur: '2n.' },
+                        { note: 'C5', dur: '2n' }, { note: 'C5', dur: '4n' }, { note: 'G4', dur: '2n.' }
+                    ];
+
+                    let step = 0;
+                    musicLoop = new Tone.Loop((time) => {
+                        const item = melody[step % melody.length];
+                        synth.triggerAttackRelease(item.note, item.dur, time);
+                        step++;
+                    }, '2n');
+                }
+
+                Tone.Transport.bpm.value = 95;
+                musicLoop.start(0);
+                Tone.Transport.start();
+                state.musicPlaying = true;
+                musicText.textContent = 'Pausar';
+                musicBtn.classList.add('bg-emerald-500/40', 'border-emerald-400');
+            } catch (err) {
+                console.warn('No se pudo iniciar el audio:', err);
+            }
+        }
+
+        /**
+         * Configuración de eventos táctiles, de ratón y controles de interfaz
+         */
+        function setupInteractions() {
+            // Arrastre horizontal para girar el árbol manualmente (ratón y táctil)
+            canvas.addEventListener('pointerdown', (e) => {
+                state.isDragging = true;
+                state.lastPointerX = e.clientX;
+                state.velocityX = 0;
+                spawnMagicBurst(e.clientX, e.clientY);
+            });
+
+            window.addEventListener('pointermove', (e) => {
+                if (!state.isDragging) return;
+                const deltaX = e.clientX - state.lastPointerX;
+                state.lastPointerX = e.clientX;
+                const rotDelta = deltaX * 0.012;
+                state.angleY += rotDelta;
+                state.velocityX = rotDelta * 25;
+            });
+
+            window.addEventListener('pointerup', () => {
+                state.isDragging = false;
+            });
+
+            // Sliders y selectores
+            const speedSlider = document.getElementById('speedSlider');
+            const speedVal = document.getElementById('speedVal');
+            speedSlider.addEventListener('input', (e) => {
+                state.rotationSpeed = parseFloat(e.target.value);
+                speedVal.textContent = `${state.rotationSpeed.toFixed(1)}x`;
+            });
+
+            const lushSlider = document.getElementById('lushSlider');
+            const lushVal = document.getElementById('lushVal');
+            lushSlider.addEventListener('input', (e) => {
+                const pct = parseInt(e.target.value, 10);
+                state.lushness = pct / 100;
+                lushVal.textContent = `${pct}%`;
+                buildTreeGeometry();
+            });
+
+            const snowSlider = document.getElementById('snowSlider');
+            const snowVal = document.getElementById('snowVal');
+            snowSlider.addEventListener('input', (e) => {
+                state.snowCount = parseInt(e.target.value, 10);
+                snowVal.textContent = state.snowCount;
+                syncSnowflakes();
+            });
+
+            const themeSelect = document.getElementById('themeSelect');
+            themeSelect.addEventListener('change', (e) => {
+                state.theme = e.target.value;
+            });
+
+            // Botones
+            document.getElementById('musicBtn').addEventListener('click', toggleChristmasMusic);
+            document.getElementById('sparkleBtn').addEventListener('click', () => {
+                spawnMagicBurst(state.width / 2, state.height * 0.42);
+            });
+
+            // Ocultar/mostrar panel de controles
+            const toggleBtn = document.getElementById('toggleControlsBtn');
+            const panel = document.getElementById('controlsPanel');
+            let panelVisible = true;
+            toggleBtn.addEventListener('click', () => {
+                panelVisible = !panelVisible;
+                panel.style.opacity = panelVisible ? '1' : '0';
+                panel.style.pointerEvents = panelVisible ? 'auto' : 'none';
+                panel.style.transform = panelVisible ? 'translate(-50%, 0)' : 'translate(-50%, 24px)';
+            });
+
+            window.addEventListener('resize', () => {
+                resizeCanvas();
+                syncSnowflakes();
+            });
+        }
+
+        // Inicialización tras cargar la ventana
+        window.onload = function () {
+            resizeCanvas();
+            buildTreeGeometry();
+            syncSnowflakes();
+            setupInteractions();
+            requestAnimationFrame(animate);
+        };
+    </script>
+</body>
+</html>
